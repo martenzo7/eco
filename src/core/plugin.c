@@ -43,11 +43,11 @@ void eco_plugins_stop(struct eco_plugin_slot *slots, size_t count)
 }
 
 int eco_plugins_dispatch(struct eco_plugin_slot *slots, size_t count,
-			 const struct eco_packet *pkt)
+			 struct eco_conn *from, const struct eco_packet *pkt)
 {
 	for (size_t i = 0; i < count; i++) {
 		if (slots[i].running && slots[i].plugin->channel == pkt->channel)
-			return slots[i].plugin->on_packet(slots[i].state, pkt);
+			return slots[i].plugin->on_packet(slots[i].state, from, pkt);
 	}
 	return -1;
 }

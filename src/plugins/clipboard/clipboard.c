@@ -14,9 +14,10 @@ static void clipboard_stop(void *state)
 	(void)state;
 }
 
-static int clipboard_on_packet(void *state, const struct eco_packet *pkt)
+static int clipboard_on_packet(void *state, struct eco_conn *from, const struct eco_packet *pkt)
 {
 	(void)state;
+	(void)from;
 	(void)pkt;
 	return -1;
 }

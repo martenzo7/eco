@@ -27,12 +27,37 @@
 - **ecod never runs as root.** Anything privileged goes in a small separate
   helper with a narrow interface.
 
+- **Connections are freed only by the one-second tick.** `eco_conn_close()` can
+  therefore be called from any callback without leaving dangling pointers.
+
+- **`ecoctl` decides nothing.** Its menus and commands send the same requests to
+  `ecod`. `src/ctl/term.c` comes from `enc` and keeps its MIT notice.
+
+## Trust
+
+- A device is its P-256 key. Its ID is the SHA-256 of the public key. The key
+  is in `~/.local/share/eco/identity.key`, and trusted IDs are in `peers`.
+- Certificates are only a container for the key. Their dates and names are
+  ignored, and session resumption is off because it would skip the key check.
+- The pairing link carries the first PC's ID and a one-time secret. The ID
+  tells the new device whom to trust, and the secret proves to the first PC
+  that the new device saw the link.
+- Without a link, both devices show six digits derived from both keys and two
+  random numbers. Equal digits mean that nobody sits in between. The exchange
+  commits to a number first (`include/eco/code.h`), so an attacker gets one
+  guess in a million for each time a person confirms.
+- What discovery finds is never trusted, only tried: anyone on the network can
+  announce anything.
+- A device that has not paired yet can only send pairing messages.
+
 ## Decisions
 
 | Choice | Reason |
 |---|---|
 | C17 and Make | Few dependencies, direct access to PipeWire, PAM and BlueZ APIs |
 | TLS 1.3 over TCP for control, not QUIC | OpenSSL and Android both support it directly; QUIC in C adds much more code |
+| Unix socket for `ecoctl`, D-Bus later | No extra dependency, and it works without a desktop session |
+| Avahi for mDNS | Most Linux desktops already run it, and two mDNS services on one PC conflict. Android has mDNS built in |
 | Android first | iOS restricts background work, screen control and clipboard access |
 | X11 first, then Wayland | X11 is the development machine's session and allows clipboard access without a compositor extension |
 

@@ -24,8 +24,9 @@ static void stop(void *state)
 	stopped++;
 }
 
-static int on_packet(void *state, const struct eco_packet *pkt)
+static int on_packet(void *state, struct eco_conn *from, const struct eco_packet *pkt)
 {
+	(void)from;
 	(void)pkt;
 	++*(int *)state;
 	return 0;
@@ -40,11 +41,11 @@ int main(void)
 	struct eco_ctx ctx = { 0 };
 
 	CHECK(eco_plugins_start(slots, 2, &ctx) == 1);
-	CHECK(eco_plugins_dispatch(slots, 2, &pkt) == 0 && received == 1);
+	CHECK(eco_plugins_dispatch(slots, 2, NULL, &pkt) == 0 && received == 1);
 	pkt.channel = 2; /* known but not running */
-	CHECK(eco_plugins_dispatch(slots, 2, &pkt) == -1 && received == 1);
+	CHECK(eco_plugins_dispatch(slots, 2, NULL, &pkt) == -1 && received == 1);
 	pkt.channel = 99; /* unknown */
-	CHECK(eco_plugins_dispatch(slots, 2, &pkt) == -1);
+	CHECK(eco_plugins_dispatch(slots, 2, NULL, &pkt) == -1);
 	eco_plugins_stop(slots, 2);
 	eco_plugins_stop(slots, 2); /* safe to repeat */
 	CHECK(stopped == 1);

@@ -1,4 +1,4 @@
-# make            build build/ecod
+# make            build build/ecod and build/ecoctl
 # make check      run tests with address and undefined-behaviour sanitizers
 # make install    install to PREFIX (default ~/.local)
 
@@ -10,26 +10,38 @@ WARN    := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes \
            -Wmissing-prototypes -Wvla
 BASE    := -std=c17 -D_GNU_SOURCE -Iinclude -MMD -MP $(WARN)
 HARDEN  := -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fPIE
+LDLIBS  += -lssl -lcrypto $(shell pkg-config --libs avahi-client)
+CPPFLAGS += $(shell pkg-config --cflags avahi-client)
 LINK    := -pie -Wl,-z,relro,-z,now
 SAN     := -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all
 
 SRC     := $(wildcard src/core/*.c src/plugins/*.c src/plugins/*/*.c)
+CTLSRC  := $(wildcard src/ctl/*.c) src/core/util.c
 OBJ     := $(SRC:%.c=$(BUILD)/%.o)
 LIBSRC  := $(filter-out src/core/main.c,$(SRC))
 SANOBJ  := $(LIBSRC:%.c=$(BUILD)/san/%.o)
 TESTS   := $(patsubst tests/%.c,$(BUILD)/san/%,$(wildcard tests/test_*.c))
 
-.PHONY: all check install clean
+.PHONY: all check check-unit check-daemon check-tui check-discovery install clean
 .SECONDARY:
 
-all: $(BUILD)/ecod
+all: $(BUILD)/ecod $(BUILD)/ecoctl
 
 $(BUILD)/ecod: $(OBJ)
 	$(CC) $(CFLAGS) $(LINK) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
+$(BUILD)/ecoctl: $(CTLSRC:%.c=$(BUILD)/%.o)
+	$(CC) $(CFLAGS) $(LINK) $(LDFLAGS) -o $@ $^
+
+$(BUILD)/san/ecod: $(SRC:%.c=$(BUILD)/san/%.o)
+	$(CC) $(SAN) -o $@ $^ $(LDLIBS)
+
+$(BUILD)/san/ecoctl: $(CTLSRC:%.c=$(BUILD)/san/%.o)
+	$(CC) $(SAN) -o $@ $^
+
 $(BUILD)/san/%.o: %.c
 	@mkdir -p $(@D)
-	$(CC) $(BASE) $(SAN) -c -o $@ $<
+	$(CC) $(BASE) $(CPPFLAGS) $(SAN) -c -o $@ $<
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(@D)
@@ -38,11 +50,25 @@ $(BUILD)/%.o: %.c
 $(BUILD)/san/test_%: $(BUILD)/san/tests/test_%.o $(SANOBJ)
 	$(CC) $(SAN) -o $@ $^ $(LDLIBS)
 
-check: $(TESTS)
+# "make -j check" runs the groups at the same time.
+check: check-unit check-daemon check-tui check-discovery
+
+check-unit: $(TESTS)
 	@for t in $(TESTS); do ./$$t || { echo "FAIL $$t"; exit 1; }; echo "ok   $$t"; done
+
+check-daemon: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
+	python3 tests/test_daemon.py $(BUILD)/san
+
+check-tui: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
+	python3 tests/test_tui.py $(BUILD)/san
+
+# Uses the Avahi service of this PC, but only on the loopback interface.
+check-discovery: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
+	python3 tests/test_discovery.py $(BUILD)/san
 
 install: all
 	install -Dm755 $(BUILD)/ecod $(DESTDIR)$(PREFIX)/bin/ecod
+	install -Dm755 $(BUILD)/ecoctl $(DESTDIR)$(PREFIX)/bin/ecoctl
 	install -d $(DESTDIR)$(PREFIX)/share/systemd/user
 	sed 's|@BINDIR@|$(PREFIX)/bin|' systemd/ecod.service.in \
 		> $(DESTDIR)$(PREFIX)/share/systemd/user/ecod.service

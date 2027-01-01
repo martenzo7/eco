@@ -3,8 +3,8 @@
 An open source device ecosystem for Linux: your phone, tablet and PC working
 together.
 
-**Status:** early. The daemon skeleton builds and runs, but there is no
-networking yet and every feature below is a placeholder.
+**Status:** early. Two Linux PCs can pair and keep an encrypted connection, but
+every feature below is still a placeholder and there is no phone app yet.
 
 ## Core features
 
@@ -14,25 +14,74 @@ networking yet and every feature below is a placeholder.
 - Device mirroring
 - Sidecar for tablets
 - Continuity camera
+- Unified Cloud Storage(Ex: Pc + Phone + Tablet = 1TB)
 
 ## Build
 
-Needs GCC and Make.
+Needs GCC, Make, pkg-config, OpenSSL 3 and Avahi: `libssl-dev` and
+`libavahi-client-dev` on Debian. Finding devices needs the `avahi-daemon` service
+to run. The tests also need Python 3, `openssl` and `avahi-browse`.
 
 ```sh
-make            # builds build/ecod
-make check      # runs the tests with sanitizers
-./build/ecod    # Ctrl+C to stop
+make -j4          # builds build/ecod and build/ecoctl
+make -j4 check    # runs the tests with sanitizers
+make install      # installs to ~/.local
+```
+
+## Use
+
+Open the menus with `ecoctl` on both PCs. It starts the `ecod` daemon in the
+background if needed, and `ecod` keeps running after you quit.
+
+1. On one PC, choose **Pair a new device**.
+2. On the other, choose **Find a nearby device** and pick the first one.
+3. Both show a six-digit number. If it is the same, press `y` on both.
+
+There are no addresses to type, and paired devices find each other again when
+their address changes. **Devices** shows who is connected, and can forget one.
+
+Some networks, such as guest Wi-Fi, block discovery. There, press `l` while
+pairing to get a link, and use **Join with a link** on the other PC.
+
+Pairing by link also works as commands, for scripts:
+
+```sh
+ecoctl pair             # on the first: prints a link, valid once for two minutes
+ecoctl join 'LINK'      # on the second
+ecoctl peers            # shows paired devices
+ecoctl forget ID        # unpairs one
+```
+
+To stop `ecod`, run `pkill -x ecod`. If `ecoctl` started it, its log is in
+`$XDG_RUNTIME_DIR/eco/ecod.log`. To start it at login instead, run
+`make install` and `systemctl --user enable --now ecod`.
+
+The link contains a secret, so share it privately. `ecod` listens on TCP port
+47321 on every network interface. A firewall must allow that port, and UDP port
+5353 for discovery. Settings go
+in `~/.config/eco/config`, and all are optional:
+
+```ini
+name = My PC
+port = 47321
+# Listen on one address only
+listen = 192.168.1.5
+# Announce this PC and find others. With "no", devices only use known addresses
+discovery = yes
+# Seconds of silence before a ping, and before giving up
+ping_interval = 15
+ping_timeout = 45
 ```
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `include/eco/` | Internal API: event loop, packets, plugins, logging |
+| `include/eco/` | Internal API: event loop, connections, packets, plugins |
 | `src/core/` | The `ecod` daemon |
+| `src/ctl/` | The `ecoctl` command and its menus |
 | `src/plugins/` | One directory per feature |
-| `tests/` | Unit tests |
+| `tests/` | Unit tests, and a test that runs real daemons |
 | `docs/` | [Architecture](docs/architecture.md) and [protocol](docs/protocol.md) |
 
 The Android app will live in `android/`, starting at milestone 0.3.
@@ -45,11 +94,18 @@ listed. A milestone is finished when its **Done when** line is true.
 ### 0. Core
 
 - [x] **0.1 Skeleton:** event loop, plugin host, packet framing, tests
-- [ ] **0.2 Identity and transport:** device key and certificate, mutual TLS 1.3 with pinned peers, keepalive
+- [x] **0.2 Identity and transport:** device key and certificate, mutual TLS 1.3 with pinned peers, keepalive
 - [ ] **0.3 Android app shell:** foreground service, same framing and TLS
-- [ ] **0.4 Discovery and pairing:** mDNS, QR code pairing, list and revoke devices
-- [ ] **0.5 Reliability:** automatic reconnect, protocol version and capability exchange, parser fuzzing
-- [ ] **0.6 Control:** D-Bus API, `ecoctl` command line tool, configuration file
+- [ ] **0.4 Discovery and pairing**
+  - [x] One-time pairing links, list and forget devices
+  - [ ] Scan the link as a QR code from the Android app
+  - [x] Find devices with mDNS, and pair by comparing a code
+- [ ] **0.5 Reliability**
+  - [x] Automatic reconnect, protocol version and channel exchange, random-input parser tests
+  - [ ] Coverage-guided fuzzing with libFuzzer (needs Clang)
+- [ ] **0.6 Control**
+  - [x] `ecoctl` with menus and commands, and the configuration file
+  - [ ] D-Bus API for desktop integration
 
 **Done when** a phone pairs by QR code, reconnects by itself after Wi-Fi drops,
 and unpaired devices are refused.

@@ -21,6 +21,7 @@ void eco_loop_free(struct eco_loop *loop);
 
 /* events is an EPOLL* mask. Return 0, or -1 with errno set. */
 int eco_loop_add(struct eco_loop *loop, struct eco_source *src, uint32_t events);
+int eco_loop_modify(struct eco_loop *loop, struct eco_source *src, uint32_t events);
 int eco_loop_remove(struct eco_loop *loop, struct eco_source *src);
 
 /* Runs until eco_loop_quit(). Returns 0, or -1 with errno set. */

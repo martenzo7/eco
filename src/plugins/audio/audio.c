@@ -14,9 +14,10 @@ static void audio_stop(void *state)
 	(void)state;
 }
 
-static int audio_on_packet(void *state, const struct eco_packet *pkt)
+static int audio_on_packet(void *state, struct eco_conn *from, const struct eco_packet *pkt)
 {
 	(void)state;
+	(void)from;
 	(void)pkt;
 	return -1;
 }

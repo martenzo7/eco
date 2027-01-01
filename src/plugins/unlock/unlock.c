@@ -14,9 +14,10 @@ static void unlock_stop(void *state)
 	(void)state;
 }
 
-static int unlock_on_packet(void *state, const struct eco_packet *pkt)
+static int unlock_on_packet(void *state, struct eco_conn *from, const struct eco_packet *pkt)
 {
 	(void)state;
+	(void)from;
 	(void)pkt;
 	return -1;
 }

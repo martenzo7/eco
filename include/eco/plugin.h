@@ -5,12 +5,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "eco/conn.h"
 #include "eco/loop.h"
+#include "eco/net.h"
 #include "eco/packet.h"
 
 /* Services the core offers to plugins. */
 struct eco_ctx {
 	struct eco_loop *loop;
+	struct eco_net *net; /* for eco_net_broadcast() */
 };
 
 enum eco_start_result {
@@ -27,8 +30,9 @@ struct eco_plugin {
 	enum eco_start_result (*start)(struct eco_ctx *ctx, void **state);
 	void (*stop)(void *state);
 	/* Payloads come from a remote device: validate everything.
-	 * Return 0, or -1 if the packet was malformed. */
-	int (*on_packet)(void *state, const struct eco_packet *pkt);
+	 * Answer with eco_conn_send(from, ...), but do not keep the pointer.
+	 * Return 0, or -1 if the packet was malformed, which disconnects. */
+	int (*on_packet)(void *state, struct eco_conn *from, const struct eco_packet *pkt);
 };
 
 /* One per plugin, filled in by the host. */
@@ -49,6 +53,6 @@ void eco_plugins_stop(struct eco_plugin_slot *slots, size_t count);
 
 /* Returns the plugin's result, or -1 if no running plugin owns the channel. */
 int eco_plugins_dispatch(struct eco_plugin_slot *slots, size_t count,
-			 const struct eco_packet *pkt);
+			 struct eco_conn *from, const struct eco_packet *pkt);
 
 #endif

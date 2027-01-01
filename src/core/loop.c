@@ -40,6 +40,13 @@ int eco_loop_add(struct eco_loop *loop, struct eco_source *src, uint32_t events)
 	return epoll_ctl(loop->epfd, EPOLL_CTL_ADD, src->fd, &ev);
 }
 
+int eco_loop_modify(struct eco_loop *loop, struct eco_source *src, uint32_t events)
+{
+	struct epoll_event ev = { .events = events, .data.ptr = src };
+
+	return epoll_ctl(loop->epfd, EPOLL_CTL_MOD, src->fd, &ev);
+}
+
 int eco_loop_remove(struct eco_loop *loop, struct eco_source *src)
 {
 	return epoll_ctl(loop->epfd, EPOLL_CTL_DEL, src->fd, NULL);
