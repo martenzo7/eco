@@ -42,6 +42,17 @@ void eco_plugins_stop(struct eco_plugin_slot *slots, size_t count)
 	}
 }
 
+void eco_plugins_connected(struct eco_plugin_slot *slots, size_t count, struct eco_conn *conn)
+{
+	for (size_t i = 0; i < count; i++) {
+		const struct eco_plugin *plugin = slots[i].plugin;
+
+		if (slots[i].running && plugin->on_connect && conn->state == ECO_CONN_OPEN &&
+		    (conn->channels >> plugin->channel & 1))
+			plugin->on_connect(slots[i].state, conn);
+	}
+}
+
 int eco_plugins_dispatch(struct eco_plugin_slot *slots, size_t count,
 			 struct eco_conn *from, const struct eco_packet *pkt)
 {

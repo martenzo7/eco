@@ -3,8 +3,9 @@
 An open source device ecosystem for Linux: your phone, tablet and PC working
 together.
 
-**Status:** early. Two Linux PCs can pair and keep an encrypted connection, but
-every feature below is still a placeholder and there is no phone app yet.
+**Status:** early. Linux PCs can find each other, pair, and share one text
+clipboard. The other features below are still placeholders, and there is no phone
+app yet.
 
 ## Core features
 
@@ -18,9 +19,15 @@ every feature below is still a placeholder and there is no phone app yet.
 
 ## Build
 
-Needs GCC, Make, pkg-config, OpenSSL 3 and Avahi: `libssl-dev` and
-`libavahi-client-dev` on Debian. Finding devices needs the `avahi-daemon` service
-to run. The tests also need Python 3, `openssl` and `avahi-browse`.
+Needs GCC, Make, pkg-config, OpenSSL 3, Avahi and XCB. On Debian:
+
+```sh
+sudo apt install gcc make pkg-config libssl-dev libavahi-client-dev libxcb1-dev libxcb-xfixes0-dev
+```
+
+ Finding devices needs the `avahi-daemon` service
+to run. The tests also need Python 3, `openssl` and
+`avahi-browse`, and for the clipboard `xvfb`, `xclip` and `python3-xlib`.
 
 ```sh
 make -j4          # builds build/ecod and build/ecoctl
@@ -59,6 +66,22 @@ ecoctl peers            # shows paired devices
 ecoctl forget ID        # unpairs one
 ```
 
+### Clipboard
+
+Copy text on one connected device and paste it on any other. There is one
+clipboard for all of them:
+
+- It reaches every device in the group, also those that are only connected
+  through another one. **Everything you copy is therefore visible on all of them.**
+- A device that was away gets the latest text when it connects again.
+- Text that a password manager marks as secret is not shared. Passwords copied
+  from elsewhere, such as a web page, look like any other text and are.
+- Text can be up to 1 MiB long. Images and files stay local for now.
+
+To turn it off on a device, set `clipboard = no` in its configuration.
+
+### Running ecod
+
 To stop `ecod`, run `pkill -x ecod`. If `ecoctl` started it, its log is in
 `$XDG_RUNTIME_DIR/eco/ecod.log`. To start it at login instead, run
 `make install` and `systemctl --user enable --now ecod`.
@@ -75,6 +98,8 @@ port = 47321
 listen = 192.168.1.5
 # Announce this PC and find others. With "no", devices only use known addresses
 discovery = yes
+# Share the clipboard with connected devices
+clipboard = yes
 # Seconds of silence before a ping, and before giving up
 ping_interval = 15
 ping_timeout = 45
@@ -119,11 +144,10 @@ and unpaired devices are refused.
 
 ### 1. Universal clipboard
 
-- [ ] **1.1** PC to phone, text, on X11
-- [ ] **1.2** Phone to PC through a share action and quick settings tile (Android blocks background clipboard reads)
-- [ ] **1.3** Loop prevention, size limits, skip content marked as a password
-- [ ] **1.4** Images and files
-- [ ] **1.5** Wayland: data-control protocol, plus a GNOME solution
+- [x] **1.1** Text between all connected PCs, on X11, with loop prevention, a size limit, and without passwords from password managers
+- [ ] **1.2** PC to phone, and phone to PC through a share action and quick settings tile (Android blocks background clipboard reads)
+- [ ] **1.3** Images and files
+- [ ] **1.4** Wayland: data-control protocol, and check how well GNOME works through Xwayland
 
 **Done when** text and images copy both ways without echoing back.
 

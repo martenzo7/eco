@@ -23,9 +23,11 @@ struct eco_net *eco_net_new(struct eco_loop *loop, const struct eco_config *cfg,
 int eco_net_start(struct eco_net *net);
 void eco_net_free(struct eco_net *net);
 
-/* For plugins: sends to every connected peer that runs pkt->channel.
+/* For plugins: sends to every connected peer that runs pkt->channel, other than
+ * except (may be NULL).
  * Returns how many accepted it. Use eco_conn_send() to answer one peer. */
-size_t eco_net_broadcast(struct eco_net *net, const struct eco_packet *pkt);
+size_t eco_net_broadcast(struct eco_net *net, const struct eco_packet *pkt,
+			 const struct eco_conn *except);
 
 /* Opens a two-minute window in which one new device may pair, and announces it
  * nearby. Returns 0 or -1. */

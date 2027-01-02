@@ -97,6 +97,24 @@ Any other order closes the connection, and A handles one B at a time.
 
 The secret works once, for two minutes.
 
+## Clipboard channel (1)
+
+Both messages start with a version: a counter (8 bytes), then the ID of the device
+where the text was copied (32 bytes).
+
+| Type | Name | After the version |
+|---|---|---|
+| 1 | STATE | Nothing |
+| 2 | TEXT | UTF-8 text without zero bytes, at least 1 byte |
+
+- Copying text sets the counter to one more than the newest known one. The higher
+  counter is newer, and if they are equal, the higher ID. Counters above 2^62 are
+  invalid.
+- A device that receives a newer TEXT puts it on its clipboard and passes it on,
+  unchanged, to its other devices. It ignores any other TEXT.
+- Both sides send STATE when they connect. Whoever has a newer text than the other
+  side's STATE answers with TEXT.
+
 ## Media
 
 Live audio and video do not use this connection, because one lost TCP segment

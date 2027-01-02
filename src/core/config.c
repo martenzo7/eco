@@ -15,6 +15,7 @@ void eco_config_defaults(struct eco_config *cfg)
 	eco_clean_name(cfg->name);
 	cfg->port = 47321;
 	cfg->discovery = true;
+	cfg->clipboard = true;
 	cfg->ping_interval = 15000;
 	cfg->ping_timeout = 45000;
 }
@@ -29,6 +30,14 @@ static char *trim(char *s)
 		end--;
 	*end = '\0';
 	return s;
+}
+
+static int parse_bool(const char *val, bool *out)
+{
+	if (strcmp(val, "yes") != 0 && strcmp(val, "no") != 0)
+		return -1;
+	*out = val[0] == 'y';
+	return 0;
 }
 
 static int set(struct eco_config *cfg, const char *key, const char *val)
@@ -49,9 +58,9 @@ static int set(struct eco_config *cfg, const char *key, const char *val)
 			return -1;
 		cfg->port = (uint16_t)n;
 	} else if (!strcmp(key, "discovery")) {
-		if (strcmp(val, "yes") != 0 && strcmp(val, "no") != 0)
-			return -1;
-		cfg->discovery = val[0] == 'y';
+		return parse_bool(val, &cfg->discovery);
+	} else if (!strcmp(key, "clipboard")) {
+		return parse_bool(val, &cfg->clipboard);
 	} else if (!strcmp(key, "ping_interval")) {
 		if (eco_parse_long(val, 1, 86400, &n) < 0)
 			return -1;

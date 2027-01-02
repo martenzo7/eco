@@ -130,6 +130,8 @@ static int run(const char *config_path)
 		eco_log(ECO_LOG_ERROR, "cannot set up TLS");
 		goto out;
 	}
+	ctx.cfg = &cfg;
+	ctx.id = ident.id;
 	/* Plugins first, so that the greeting lists the right channels. */
 	running = eco_plugins_start(slots, count, &ctx);
 	control = eco_control_new(ctx.loop, ctx.net, &ident, &peers);

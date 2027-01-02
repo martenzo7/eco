@@ -11,6 +11,7 @@ struct eco_config {
 	char listen[ECO_HOST_MAX];   /* numeric address; empty: every interface */
 	uint16_t port;
 	bool discovery;              /* announce and find devices nearby */
+	bool clipboard;              /* share the clipboard */
 	int64_t ping_interval;       /* ms of silence before a ping */
 	int64_t ping_timeout;        /* ms of silence before giving up */
 };

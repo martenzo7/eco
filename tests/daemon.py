@@ -20,10 +20,15 @@ class Device:
     all = []
 
     def __init__(self, root, name, discovery=False, address="127.0.0.1", port=None,
-                 avahi=True):
+                 avahi=True, display=None):
         self.dir = os.path.join(root, name)
         self.port = port or free_port()
         self.env = dict(os.environ)
+        # Never the real one: that would share and overwrite the clipboard.
+        for var in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"):
+            self.env.pop(var, None)
+        if display:
+            self.env["DISPLAY"] = display
         if not avahi:
             self.env["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=/nonexistent"
         for var in ("DATA_HOME", "CONFIG_HOME", "RUNTIME_DIR"):

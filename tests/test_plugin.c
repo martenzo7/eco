@@ -34,8 +34,8 @@ static int on_packet(void *state, struct eco_conn *from, const struct eco_packet
 
 int main(void)
 {
-	const struct eco_plugin good = { "good", 1, start_ok, stop, on_packet };
-	const struct eco_plugin missing = { "missing", 2, start_unavailable, stop, on_packet };
+	const struct eco_plugin good = { "good", 1, start_ok, stop, on_packet, NULL };
+	const struct eco_plugin missing = { "missing", 2, start_unavailable, stop, on_packet, NULL };
 	struct eco_plugin_slot slots[] = { { .plugin = &good }, { .plugin = &missing } };
 	struct eco_packet pkt = { .channel = 1 };
 	struct eco_ctx ctx = { 0 };

@@ -14,6 +14,8 @@
 struct eco_ctx {
 	struct eco_loop *loop;
 	struct eco_net *net; /* for eco_net_broadcast() */
+	const struct eco_config *cfg;
+	const uint8_t *id; /* of this device, ECO_ID_SIZE bytes */
 };
 
 enum eco_start_result {
@@ -33,6 +35,8 @@ struct eco_plugin {
 	 * Answer with eco_conn_send(from, ...), but do not keep the pointer.
 	 * Return 0, or -1 if the packet was malformed, which disconnects. */
 	int (*on_packet)(void *state, struct eco_conn *from, const struct eco_packet *pkt);
+	/* A device that runs this plugin as well has connected. May be NULL. */
+	void (*on_connect)(void *state, struct eco_conn *conn);
 };
 
 /* One per plugin, filled in by the host. */
@@ -50,6 +54,8 @@ extern const size_t eco_builtin_plugin_count;
 size_t eco_plugins_start(struct eco_plugin_slot *slots, size_t count,
 			 struct eco_ctx *ctx);
 void eco_plugins_stop(struct eco_plugin_slot *slots, size_t count);
+
+void eco_plugins_connected(struct eco_plugin_slot *slots, size_t count, struct eco_conn *conn);
 
 /* Returns the plugin's result, or -1 if no running plugin owns the channel. */
 int eco_plugins_dispatch(struct eco_plugin_slot *slots, size_t count,

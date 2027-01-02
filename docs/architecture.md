@@ -33,6 +33,8 @@
 - **`ecoctl` decides nothing.** Its menus and commands send the same requests to
   `ecod`. `src/ctl/term.c` comes from `enc` and keeps its MIT notice.
 
+- **Plugins must not log what they carry.** The clipboard logs sizes only.
+
 ## Trust
 
 - A device is its P-256 key. Its ID is the SHA-256 of the public key. The key

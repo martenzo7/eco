@@ -10,8 +10,14 @@ WARN    := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes \
            -Wmissing-prototypes -Wvla
 BASE    := -std=c17 -D_GNU_SOURCE -Iinclude -MMD -MP $(WARN)
 HARDEN  := -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fPIE
-LDLIBS  += -lssl -lcrypto $(shell pkg-config --libs avahi-client)
-CPPFLAGS += $(shell pkg-config --cflags avahi-client)
+PKGS    := avahi-client xcb xcb-xfixes
+ifneq ($(MAKECMDGOALS),clean)
+ifneq ($(shell pkg-config --exists $(PKGS) && echo ok),ok)
+$(error Missing libraries. On Debian: sudo apt install libssl-dev libavahi-client-dev libxcb1-dev libxcb-xfixes0-dev)
+endif
+endif
+LDLIBS  += -lssl -lcrypto $(shell pkg-config --libs $(PKGS))
+CPPFLAGS += $(shell pkg-config --cflags $(PKGS))
 LINK    := -pie -Wl,-z,relro,-z,now
 SAN     := -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all
 
@@ -22,7 +28,7 @@ LIBSRC  := $(filter-out src/core/main.c,$(SRC))
 SANOBJ  := $(LIBSRC:%.c=$(BUILD)/san/%.o)
 TESTS   := $(patsubst tests/%.c,$(BUILD)/san/%,$(wildcard tests/test_*.c))
 
-.PHONY: all check check-unit check-daemon check-tui check-discovery check-search install clean
+.PHONY: all check check-unit check-daemon check-tui check-discovery check-search check-clipboard install clean
 .SECONDARY:
 
 all: $(BUILD)/ecod $(BUILD)/ecoctl
@@ -34,10 +40,10 @@ $(BUILD)/ecoctl: $(CTLSRC:%.c=$(BUILD)/%.o)
 	$(CC) $(CFLAGS) $(LINK) $(LDFLAGS) -o $@ $^
 
 $(BUILD)/san/ecod: $(SRC:%.c=$(BUILD)/san/%.o)
-	$(CC) $(SAN) -o $@ $^ $(LDLIBS)
+	$(CC) $(SAN) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 $(BUILD)/san/ecoctl: $(CTLSRC:%.c=$(BUILD)/san/%.o)
-	$(CC) $(SAN) -o $@ $^
+	$(CC) $(SAN) $(LDFLAGS) -o $@ $^
 
 $(BUILD)/san/%.o: %.c
 	@mkdir -p $(@D)
@@ -48,10 +54,10 @@ $(BUILD)/%.o: %.c
 	$(CC) $(BASE) $(HARDEN) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 $(BUILD)/san/test_%: $(BUILD)/san/tests/test_%.o $(SANOBJ)
-	$(CC) $(SAN) -o $@ $^ $(LDLIBS)
+	$(CC) $(SAN) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 # "make -j check" runs the groups at the same time.
-check: check-unit check-daemon check-tui check-discovery check-search
+check: check-unit check-daemon check-tui check-discovery check-search check-clipboard
 
 check-unit: $(TESTS)
 	@for t in $(TESTS); do ./$$t || { echo "FAIL $$t"; exit 1; }; echo "ok   $$t"; done
@@ -68,6 +74,10 @@ check-discovery: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
 
 check-search: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
 	python3 tests/test_search.py $(BUILD)/san
+
+# Needs Xvfb and xclip. Never uses the real display.
+check-clipboard: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
+	python3 tests/test_clipboard.py $(BUILD)/san
 
 install: all
 	install -Dm755 $(BUILD)/ecod $(DESTDIR)$(PREFIX)/bin/ecod

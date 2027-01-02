@@ -356,6 +356,7 @@ static void on_hello(struct eco_net *net, struct eco_conn *conn, const struct ec
 		eco_conn_close(c, "replaced by a newer connection");
 	}
 	eco_log(ECO_LOG_INFO, "%s connected", conn->name);
+	eco_plugins_connected(net->slots, net->slot_count, conn);
 }
 
 static void on_packet(struct eco_conn *conn, const struct eco_packet *pkt)
@@ -768,14 +769,15 @@ void eco_net_free(struct eco_net *net)
 	free(net);
 }
 
-size_t eco_net_broadcast(struct eco_net *net, const struct eco_packet *pkt)
+size_t eco_net_broadcast(struct eco_net *net, const struct eco_packet *pkt,
+			 const struct eco_conn *except)
 {
 	size_t sent = 0;
 
 	if (pkt->channel >= 32)
 		return 0;
 	for (struct eco_conn *c = net->conns; c; c = c->next)
-		if (c->state == ECO_CONN_OPEN && (c->channels >> pkt->channel & 1) &&
+		if (c != except && c->state == ECO_CONN_OPEN && (c->channels >> pkt->channel & 1) &&
 		    eco_conn_send(c, pkt) == 0)
 			sent++;
 	return sent;
