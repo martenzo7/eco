@@ -40,8 +40,15 @@ background if needed, and `ecod` keeps running after you quit.
 There are no addresses to type, and paired devices find each other again when
 their address changes. **Devices** shows who is connected, and can forget one.
 
-Some networks, such as guest Wi-Fi, block discovery. There, press `l` while
-pairing to get a link, and use **Join with a link** on the other PC.
+Many shared Wi-Fi networks block the usual announcements (mDNS). While you search,
+`ecod` therefore also asks the addresses of your network directly, the closest
+ones first. That is quick at home, and takes up to a minute on a big network. Both
+devices must use the same `port`.
+
+If a network keeps devices apart completely, as guest Wi-Fi often does, or they
+are on different networks with a router in between, press `l` while pairing to get
+a link, and use **Join with a link** on the other PC. This needs a route between
+the two.
 
 Pairing by link also works as commands, for scripts:
 
@@ -57,8 +64,8 @@ To stop `ecod`, run `pkill -x ecod`. If `ecoctl` started it, its log is in
 `make install` and `systemctl --user enable --now ecod`.
 
 The link contains a secret, so share it privately. `ecod` listens on TCP port
-47321 on every network interface. A firewall must allow that port, and UDP port
-5353 for discovery. Settings go
+47321 on every network interface. A firewall must allow that port, UDP
+port 47321 for searching, and UDP port 5353 for mDNS. Settings go
 in `~/.config/eco/config`, and all are optional:
 
 ```ini
@@ -99,7 +106,7 @@ listed. A milestone is finished when its **Done when** line is true.
 - [ ] **0.4 Discovery and pairing**
   - [x] One-time pairing links, list and forget devices
   - [ ] Scan the link as a QR code from the Android app
-  - [x] Find devices with mDNS, and pair by comparing a code
+  - [x] Find devices with mDNS or by asking addresses directly, and pair by comparing a code
 - [ ] **0.5 Reliability**
   - [x] Automatic reconnect, protocol version and channel exchange, random-input parser tests
   - [ ] Coverage-guided fuzzing with libFuzzer (needs Clang)

@@ -19,16 +19,19 @@ def free_port():
 class Device:
     all = []
 
-    def __init__(self, root, name, discovery=False):
+    def __init__(self, root, name, discovery=False, address="127.0.0.1", port=None,
+                 avahi=True):
         self.dir = os.path.join(root, name)
-        self.port = free_port()
+        self.port = port or free_port()
         self.env = dict(os.environ)
+        if not avahi:
+            self.env["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=/nonexistent"
         for var in ("DATA_HOME", "CONFIG_HOME", "RUNTIME_DIR"):
             path = os.path.join(self.dir, var[0])
             os.makedirs(os.path.join(path, "eco"), mode=0o700)
             self.env["XDG_" + var] = path
         with open(os.path.join(self.dir, "C", "eco", "config"), "w") as f:
-            f.write(f"name = {name}\nlisten = 127.0.0.1\nport = {self.port}\n"
+            f.write(f"name = {name}\nlisten = {address}\nport = {self.port}\n"
                     "ping_interval = 1\nping_timeout = 3\n"
                     f"discovery = {'yes' if discovery else 'no'}\n")
         self.key = os.path.join(self.dir, "D", "eco", "identity.key")

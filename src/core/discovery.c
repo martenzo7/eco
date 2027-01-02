@@ -16,12 +16,15 @@
 #include "avahi_loop.h"
 #include "eco/log.h"
 #include "eco/util.h"
+#include "probe.h"
 
 #define SERVICE "_eco._tcp"
 #define MAX_ENTRIES 128 /* against floods of fake announcements */
 #define RETRY_MS 10000
+#define ANSWER_MS 5000 /* how long an answer to a probe counts */
 
-/* One announcement, on one interface and IP version. */
+/* One announcement, on one interface and IP version; or, if service is NULL,
+ * one answer to a probe. */
 struct entry {
 	struct entry *next;
 	struct eco_discovery *disc;
@@ -31,6 +34,7 @@ struct entry {
 	char *domain;
 	AvahiServiceResolver *resolver; /* kept, as it also reports changes */
 	int64_t retry;
+	int64_t expires; /* answers only */
 	bool resolved; /* the rest is valid */
 	bool pairing;
 	uint8_t id[ECO_ID_SIZE];
@@ -53,6 +57,7 @@ struct eco_discovery {
 	bool broken; /* start over at the next tick */
 	bool warned;
 	int64_t retry;
+	struct eco_probe *probe; /* NULL if it cannot be used */
 	struct entry *entries;
 	size_t count;
 };
@@ -256,7 +261,7 @@ static void on_browse(AvahiServiceBrowser *browser, AvahiIfIndex iface, AvahiPro
 	}
 	if (event != AVAHI_BROWSER_NEW && event != AVAHI_BROWSER_REMOVE)
 		return;
-	while ((e = *link) && (e->iface != iface || e->proto != proto ||
+	while ((e = *link) && (!e->service || e->iface != iface || e->proto != proto ||
 			       strcmp(e->service, service) || strcmp(e->domain, domain)))
 		link = &e->next;
 	if (event == AVAHI_BROWSER_REMOVE) {
@@ -282,6 +287,53 @@ static void on_browse(AvahiServiceBrowser *browser, AvahiIfIndex iface, AvahiPro
 	disc->entries = e;
 	disc->count++;
 	resolve(e, client);
+}
+
+static void on_answer(void *data, const struct eco_probe_answer *answer)
+{
+	struct eco_discovery *disc = data;
+	struct entry *e = disc->entries;
+	bool changed;
+
+	while (e && (e->service || memcmp(e->id, answer->id, ECO_ID_SIZE) != 0 ||
+		     strcmp(e->host, answer->host) != 0))
+		e = e->next;
+	changed = !e || e->port != answer->port;
+	if (!e) {
+		if (disc->count >= MAX_ENTRIES || !(e = calloc(1, sizeof(*e))))
+			return;
+		e->disc = disc;
+		e->next = disc->entries;
+		disc->entries = e;
+		disc->count++;
+	}
+	memcpy(e->id, answer->id, ECO_ID_SIZE);
+	strcpy(e->host, answer->host);
+	strcpy(e->name, answer->name);
+	e->port = answer->port;
+	e->pairing = answer->pairing;
+	e->resolved = true;
+	e->expires = eco_now_ms() + ANSWER_MS;
+	if (changed)
+		disc->found(disc->data, e->id);
+}
+
+/* Removes what came from Avahi, or the answers that are too old. */
+static void drop_entries(struct eco_discovery *disc, bool from_avahi, int64_t now)
+{
+	struct entry **link = &disc->entries;
+
+	while (*link) {
+		struct entry *e = *link;
+
+		if (from_avahi ? !e->service : e->service || now < e->expires) {
+			link = &e->next;
+			continue;
+		}
+		*link = e->next;
+		disc->count--;
+		entry_free(e);
+	}
 }
 
 /* ---- connection to Avahi ---- */
@@ -318,13 +370,7 @@ static void on_client(AvahiClient *client, AvahiClientState state, void *data)
 
 static void disconnect(struct eco_discovery *disc)
 {
-	while (disc->entries) {
-		struct entry *e = disc->entries;
-
-		disc->entries = e->next;
-		entry_free(e);
-	}
-	disc->count = 0;
+	drop_entries(disc, true, 0);
 	if (disc->client)
 		avahi_client_free(disc->client); /* with its group and browser */
 	disc->client = NULL;
@@ -367,6 +413,7 @@ struct eco_discovery *eco_discovery_new(struct eco_loop *loop, const struct eco_
 	}
 	eco_avahi_loop_init(&disc->poll, loop);
 	connect_avahi(disc);
+	disc->probe = eco_probe_new(loop, cfg, id, on_answer, disc);
 	return disc;
 }
 
@@ -375,6 +422,8 @@ void eco_discovery_free(struct eco_discovery *disc)
 	if (!disc)
 		return;
 	disconnect(disc);
+	drop_entries(disc, false, INT64_MAX);
+	eco_probe_free(disc->probe);
 	avahi_free(disc->service);
 	free(disc);
 }
@@ -383,6 +432,7 @@ void eco_discovery_tick(struct eco_discovery *disc)
 {
 	int64_t now = eco_now_ms();
 
+	drop_entries(disc, false, now);
 	if (disc->broken)
 		disconnect(disc);
 	if (!disc->client) {
@@ -391,8 +441,14 @@ void eco_discovery_tick(struct eco_discovery *disc)
 		return;
 	}
 	for (struct entry *e = disc->entries; e; e = e->next)
-		if (!e->resolver && now >= e->retry)
+		if (e->service && !e->resolver && now >= e->retry)
 			resolve(e, disc->client);
+}
+
+void eco_discovery_search(struct eco_discovery *disc)
+{
+	if (disc->probe)
+		eco_probe_search(disc->probe);
 }
 
 void eco_discovery_set_pairing(struct eco_discovery *disc, bool pairing)
@@ -400,6 +456,8 @@ void eco_discovery_set_pairing(struct eco_discovery *disc, bool pairing)
 	if (disc->pairing == pairing)
 		return;
 	disc->pairing = pairing;
+	if (disc->probe)
+		eco_probe_set_pairing(disc->probe, pairing);
 	if (disc->client && !disc->broken &&
 	    avahi_client_get_state(disc->client) == AVAHI_CLIENT_S_RUNNING)
 		announce(disc, disc->client);

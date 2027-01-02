@@ -31,6 +31,7 @@ struct eco_hello {
 	uint8_t version;
 	char name[ECO_NAME_MAX + 1];
 	uint32_t channels; /* bit n set: the sender has channel n running */
+	uint16_t port;     /* where the sender listens; 0: unknown */
 };
 
 struct eco_pair {

@@ -79,6 +79,7 @@ static void list_nearby(struct eco_control *ctl, FILE *out)
 {
 	struct eco_nearby dev;
 
+	eco_net_search(ctl->net);
 	fputs("ok\n", out);
 	for (size_t i = 0; i < ECO_PEERS_MAX && eco_net_nearby(ctl->net, i, &dev); i++) {
 		char id[2 * ECO_ID_SIZE + 1];

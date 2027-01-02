@@ -46,6 +46,9 @@
   random numbers. Equal digits mean that nobody sits in between. The exchange
   commits to a number first (`include/eco/code.h`), so an attacker gets one
   guess in a million for each time a person confirms.
+- Addresses are only searched while a person waits on the search screen, at 250
+  per second, and only on private networks. Faster would overflow the kernel's
+  table of neighbours, which holds about 1000.
 - What discovery finds is never trusted, only tried: anyone on the network can
   announce anything.
 - A device that has not paired yet can only send pairing messages.

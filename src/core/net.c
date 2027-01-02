@@ -84,7 +84,7 @@ static int send_core(struct eco_conn *conn, uint8_t type, const uint8_t *data, s
 
 static void send_hello(struct eco_net *net, struct eco_conn *conn)
 {
-	struct eco_hello msg = { .version = ECO_PROTOCOL_VERSION };
+	struct eco_hello msg = { .version = ECO_PROTOCOL_VERSION, .port = net->cfg->port };
 	uint8_t buf[ECO_MESSAGE_MAX];
 
 	strcpy(msg.name, net->cfg->name);
@@ -275,6 +275,22 @@ static bool code_step(struct eco_net *net, struct eco_conn *conn, const struct e
 	}
 }
 
+/* The numeric address at the other end of a socket. */
+static int peer_address(int fd, char host[ECO_HOST_MAX])
+{
+	struct sockaddr_storage addr;
+	socklen_t len = sizeof(addr);
+
+	if (getpeername(fd, (struct sockaddr *)&addr, &len) < 0 ||
+	    getnameinfo((struct sockaddr *)&addr, len, host, ECO_HOST_MAX, NULL, 0,
+			NI_NUMERICHOST) != 0)
+		return -1;
+	/* IPv4 on our IPv6 socket looks like ::ffff:192.0.2.1. */
+	if (strncmp(host, "::ffff:", 7) == 0 && strchr(host, '.'))
+		memmove(host, host + 7, strlen(host + 7) + 1);
+	return 0;
+}
+
 static void on_hello(struct eco_net *net, struct eco_conn *conn, const struct eco_packet *pkt)
 {
 	struct eco_hello msg;
@@ -311,8 +327,14 @@ static void on_hello(struct eco_net *net, struct eco_conn *conn, const struct ec
 	peer->backoff = 0;
 	peer->next_dial = 0;
 	peer->attempt = 0;
-	/* Remember an address that worked, for networks without discovery. */
-	if (conn->outgoing && !strchr(conn->host, '%') &&
+	/* Remember where it is, also if it dialed us: then either side can find
+	 * the other again after one of them moved, even without discovery. */
+	if (!conn->outgoing) {
+		conn->port = msg.port;
+		if (!msg.port || peer_address(conn->src.fd, conn->host) < 0)
+			strcpy(conn->host, "%"); /* unknown, do not save */
+	}
+	if (!strchr(conn->host, '%') &&
 	    (strcmp(peer->host, conn->host) != 0 || peer->port != conn->port) &&
 	    eco_peers_add(net->peers, conn->id, peer->name, conn->host, conn->port) < 0)
 		eco_log(ECO_LOG_WARN, "cannot save a new address: %s", strerror(errno));
@@ -441,6 +463,16 @@ static struct eco_conn *dial(struct eco_net *net, const uint8_t id[ECO_ID_SIZE],
 	if (!ai)
 		return NULL;
 	fd = socket(ai->ai_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+	if (fd >= 0 && net->cfg->listen[0]) { /* stay on the chosen address */
+		struct addrinfo *from = resolve(net->cfg->listen, 0, 0);
+
+		if (from && from->ai_family == ai->ai_family &&
+		    bind(fd, from->ai_addr, from->ai_addrlen) < 0)
+			eco_log(ECO_LOG_DEBUG, "cannot dial from %s: %s", net->cfg->listen,
+				strerror(errno));
+		if (from)
+			freeaddrinfo(from);
+	}
 	if (fd >= 0 && connect(fd, ai->ai_addr, ai->ai_addrlen) < 0 && errno != EINPROGRESS) {
 		close(fd);
 		fd = -1;
@@ -568,10 +600,9 @@ static void dial_peers(struct eco_net *net, int64_t now)
 
 		if (now < peer->next_dial || has_conn(net, peer->id))
 			continue;
-		/* A device that we can see can usually see us as well, so let
-		 * only one of the two dial at first. */
-		if (!we_should_dial(net, peer->id) && now - peer->offline_since < YIELD_TIME &&
-		    net->disc && eco_discovery_address(net->disc, peer->id, 0, host, &port))
+		/* Both usually know where the other is, so let only one of the
+		 * two dial at first. */
+		if (!we_should_dial(net, peer->id) && now - peer->offline_since < YIELD_TIME)
 			continue;
 		if (next_address(net, peer, host, &port) && !dial(net, peer->id, host, port))
 			peer->next_dial = now + BACKOFF_MIN * 5; /* e.g. no network */
@@ -792,6 +823,12 @@ void eco_net_cancel_pairing(struct eco_net *net)
 		eco_conn_close(conn, "pairing cancelled");
 	}
 	end_pairing(net);
+}
+
+void eco_net_search(struct eco_net *net)
+{
+	if (net->disc)
+		eco_discovery_search(net->disc);
 }
 
 bool eco_net_nearby(const struct eco_net *net, size_t index, struct eco_nearby *out)

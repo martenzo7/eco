@@ -32,6 +32,8 @@ size_t eco_net_broadcast(struct eco_net *net, const struct eco_packet *pkt);
 int eco_net_open_pairing(struct eco_net *net);
 /* Ends any pairing in progress, in both directions. */
 void eco_net_cancel_pairing(struct eco_net *net);
+/* Looks for devices harder; repeat it while a person is waiting. */
+void eco_net_search(struct eco_net *net);
 /* The index-th device nearby that is open for pairing. */
 bool eco_net_nearby(const struct eco_net *net, size_t index, struct eco_nearby *out);
 /* Starts pairing with one of those. The result arrives later. */

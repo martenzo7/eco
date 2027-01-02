@@ -445,6 +445,8 @@ static void do_find(void)
 			draw_text(C_DIM, "  Looking... On the other device, open ecoctl and choose");
 			draw_line();
 			draw_text(C_DIM, "  \"Pair a new device\". Both must be on the same network.");
+			draw_line();
+			draw_text(C_DIM, "  A big network can take up to a minute.");
 		}
 		for (int i = first; i < n && i < first + fit; i++) {
 			color c = i == selected ? C_SELECTED : C_TEXT;

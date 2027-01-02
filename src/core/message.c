@@ -39,6 +39,8 @@ size_t eco_hello_encode(const struct eco_hello *msg, uint8_t *buf)
 	buf[n++] = (uint8_t)(msg->channels >> 16);
 	buf[n++] = (uint8_t)(msg->channels >> 8);
 	buf[n++] = (uint8_t)msg->channels;
+	buf[n++] = (uint8_t)(msg->port >> 8);
+	buf[n++] = (uint8_t)msg->port;
 	return n;
 }
 
@@ -55,6 +57,10 @@ int eco_hello_decode(struct eco_hello *msg, const uint8_t *buf, size_t len)
 	buf += 1 + n;
 	msg->channels = (uint32_t)buf[0] << 24 | (uint32_t)buf[1] << 16 |
 			(uint32_t)buf[2] << 8 | (uint32_t)buf[3];
+	/* Added later: older versions do not send it. */
+	msg->port = 0;
+	if (len - 1 - n >= 6)
+		msg->port = (uint16_t)(buf[4] << 8 | buf[5]);
 	return 0;
 }
 

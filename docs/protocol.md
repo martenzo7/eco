@@ -24,7 +24,7 @@ Receivers ignore extra bytes at the end and, once connected, unknown types.
 
 | Type | Name | Payload |
 |---|---|---|
-| 1 | HELLO | Protocol version (1 byte, now 1), name, channel bitmask (4 bytes) |
+| 1 | HELLO | Protocol version (1 byte, now 1), name, channel bitmask (4 bytes), TCP port the sender listens on (2 bytes, may be missing) |
 | 2 | PING | Empty |
 | 3 | PONG | Empty |
 | 4 | PAIR | One-time secret (16 bytes), name |
@@ -44,8 +44,25 @@ else sent first closes the connection, as does taking over 10 seconds.
 Devices announce `_eco._tcp` with mDNS. The TXT record has `id`, the device ID in
 hexadecimal. Only while waiting to pair, it also has `pair=1` and `name`.
 
-If two paired devices see each other, the one with the lower ID dials, and the
-other one waits five seconds before it tries as well. If both connect at the same
+Where mDNS is blocked, a searching device sends questions over UDP to the port
+that it uses itself, by broadcast and to each address of its network. Every device
+answers them.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | `ECO1` |
+| 4 | 1 | 1 question, 2 answer |
+| 5 | 8 | Random token, copied into the answer |
+| 13 | 32 | Answer: device ID |
+| 45 | 2 | Answer: TCP port |
+| 47 | 1 | Answer: 1 while waiting to pair, otherwise 0 |
+| 48 | n | Answer: name, empty unless waiting to pair |
+
+Questions are padded with zeros to at least 128 bytes, and shorter ones are
+ignored, so that forged questions cannot multiply traffic.
+
+Devices remember each other's address and port, whoever dialed. The one with the
+lower ID dials, and the other one waits five seconds before it tries as well. If both connect at the same
 moment, the connection dialed by the lower ID stays. Otherwise, a new connection
 replaces an old one.
 

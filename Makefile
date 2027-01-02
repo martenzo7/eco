@@ -22,7 +22,7 @@ LIBSRC  := $(filter-out src/core/main.c,$(SRC))
 SANOBJ  := $(LIBSRC:%.c=$(BUILD)/san/%.o)
 TESTS   := $(patsubst tests/%.c,$(BUILD)/san/%,$(wildcard tests/test_*.c))
 
-.PHONY: all check check-unit check-daemon check-tui check-discovery install clean
+.PHONY: all check check-unit check-daemon check-tui check-discovery check-search install clean
 .SECONDARY:
 
 all: $(BUILD)/ecod $(BUILD)/ecoctl
@@ -51,7 +51,7 @@ $(BUILD)/san/test_%: $(BUILD)/san/tests/test_%.o $(SANOBJ)
 	$(CC) $(SAN) -o $@ $^ $(LDLIBS)
 
 # "make -j check" runs the groups at the same time.
-check: check-unit check-daemon check-tui check-discovery
+check: check-unit check-daemon check-tui check-discovery check-search
 
 check-unit: $(TESTS)
 	@for t in $(TESTS); do ./$$t || { echo "FAIL $$t"; exit 1; }; echo "ok   $$t"; done
@@ -65,6 +65,9 @@ check-tui: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
 # Uses the Avahi service of this PC, but only on the loopback interface.
 check-discovery: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
 	python3 tests/test_discovery.py $(BUILD)/san
+
+check-search: $(BUILD)/san/ecod $(BUILD)/san/ecoctl
+	python3 tests/test_search.py $(BUILD)/san
 
 install: all
 	install -Dm755 $(BUILD)/ecod $(DESTDIR)$(PREFIX)/bin/ecod

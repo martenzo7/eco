@@ -101,7 +101,8 @@ static void test_config(void)
 
 static void test_messages(void)
 {
-	struct eco_hello hello = { .version = 1, .name = "caf\xc3\xa9", .channels = 0x80000002 };
+	struct eco_hello hello = { .version = 1, .name = "caf\xc3\xa9", .channels = 0x80000002,
+				   .port = 47321 };
 	struct eco_hello hello2;
 	struct eco_pair pair = { .secret = { 9, 8, 7 }, .name = "phone" };
 	struct eco_pair pair2;
@@ -111,9 +112,11 @@ static void test_messages(void)
 	char text[ECO_URI_MAX];
 	size_t n = eco_hello_encode(&hello, buf);
 
-	for (size_t i = 0; i < n; i++)
+	for (size_t i = 0; i < n - 2; i++)
 		CHECK(eco_hello_decode(&hello2, buf, i) == -1);
+	CHECK(eco_hello_decode(&hello2, buf, n - 2) == 0 && hello2.port == 0);
 	CHECK(eco_hello_decode(&hello2, buf, n) == 0);
+	CHECK(hello2.port == 47321);
 	CHECK(hello2.channels == hello.channels && !strcmp(hello2.name, hello.name));
 
 	n = eco_pair_encode(&pair, buf);
